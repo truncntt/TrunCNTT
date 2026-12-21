@@ -1,5 +1,5 @@
 // Draws every profile card (light + dark) into profile/cards/ and writes README.md.
-// Style: a terminal session. Everything is built from squares and monospace text.
+// Style: a light code editor (tabs, line numbers, syntax colours, status bar). Squares for all charts.
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -77,7 +77,7 @@ async function fontCss(charsByWeight) {
 
 // ---------------------------------------------------------------- helpers
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const FS = 20; // base font size
+const FS = 18; // base font size
 const CW = 0.6; // JetBrains Mono advance width per em
 const fmt = (n) => n.toLocaleString('en-US');
 const hash7 = (s) => createHash('sha1').update(s).digest('hex').slice(0, 7);
@@ -92,6 +92,9 @@ function wrap(text, max) {
   return lines;
 }
 
+const LH = 30; // code line height
+const TITLE_H = 34, TABS_H = 36, STATUS_H = 26;
+
 /** One card being drawn: collects text glyphs and keyframes. */
 class Card {
   constructor(w, h, theme, period = 12) {
@@ -101,51 +104,70 @@ class Card {
   }
   p(s) { return Math.min(100, Math.max(0, (s / this.T) * 100)).toFixed(2); }
 
-  /** Returns a class that animates an element in at time `start` (seconds), holds, then clears. */
+  /** Returns a class that animates an element in at `start` seconds, holds, then clears before the loop restarts. */
   anim(kind, start, dur = 0.35) {
     start = Math.round(start * 20) / 20;
-    const key = `${kind}${start}`;
+    const key = `${kind}${start}${dur}`;
     if (!this.kf.has(key)) {
       const name = `k${this.kf.size}`;
       const a = this.p(start), b = this.p(start + dur), c = this.p(this.clearStart), d = this.p(this.clearEnd);
       const from = {
         print: 'opacity:0', fade: 'opacity:0',
         pop: 'opacity:0;transform:scale(.2)',
-        drop: 'opacity:0;transform:translateY(-60px)',
+        rise: 'opacity:0;transform:translateY(10px)',
         flip: 'opacity:0;transform:scaleX(0)',
         growY: 'transform:scaleY(0)', growX: 'transform:scaleX(0)',
       }[kind];
-      const to = { print: 'opacity:1', fade: 'opacity:1', pop: 'opacity:1;transform:scale(1)', drop: 'opacity:1;transform:translateY(0)', flip: 'opacity:1;transform:scaleX(1)', growY: 'transform:scaleY(1)', growX: 'transform:scaleX(1)' }[kind];
-      const out = kind.startsWith('grow') ? 'opacity:0' : 'opacity:0';
-      const ease = kind === 'print' ? 'step-end' : 'cubic-bezier(.2,.8,.3,1.2)';
+      const to = { print: 'opacity:1', fade: 'opacity:1', pop: 'opacity:1;transform:scale(1)', rise: 'opacity:1;transform:translateY(0)', flip: 'opacity:1;transform:scaleX(1)', growY: 'transform:scaleY(1)', growX: 'transform:scaleX(1)' }[kind];
+      const ease = 'cubic-bezier(.2,.8,.3,1.15)';
       const mid = kind === 'print' ? `${a}%{${from}}${(+a + 0.01).toFixed(2)}%,${c}%{${to}}` : `${a}%{${from};animation-timing-function:${ease}}${b}%,${c}%{${to}}`;
-      this.css += `@keyframes ${name}{0%{${from}}${mid}${d}%,100%{${out}}}.${name}{animation:${name} ${this.T}s linear infinite}`;
+      this.css += `@keyframes ${name}{0%{${from}}${mid}${d}%,100%{opacity:0}}.${name}{animation:${name} ${this.T}s linear infinite}`;
       this.kf.set(key, name);
     }
-    return this.kf.get(key) + (kind === 'print' || kind === 'fade' ? '' : ` t-${kind}`);
+    return this.kf.get(key) + (['print', 'fade'].includes(kind) ? '' : ` t-${kind}`);
   }
 
-  text(x, y, str, { fill = this.c.text, size = FS, weight = 400, anchor, cls = '', extra = '' } = {}) {
+  text(x, y, str, { fill = this.c.text, size = FS, weight = 400, anchor, cls = '', italic = false } = {}) {
     for (const ch of String(str)) this.chars[weight].add(ch);
-    return `<text x="${x}" y="${y}" font-size="${size}"${weight !== 400 ? ` font-weight="${weight}"` : ''} fill="${fill}"${anchor ? ` text-anchor="${anchor}"` : ''}${cls ? ` class="${cls}"` : ''}${extra}>${esc(str)}</text>`;
+    return `<text x="${x}" y="${y}" font-size="${size}"${weight !== 400 ? ` font-weight="${weight}"` : ''}${italic ? ' font-style="italic"' : ''} fill="${fill}"${anchor ? ` text-anchor="${anchor}"` : ''}${cls ? ` class="${cls}"` : ''}>${esc(str)}</text>`;
   }
 
-  /** Colored segments on one line, all printed at once. segs: [[text, color, weight?], ...] */
-  line(x, y, segs, start, size = FS) {
+  /** Tokens on one line: [[text, role|#colour, weight?], ...]. Returns [svg, endX]. */
+  tokens(x, y, toks, size = FS) {
     let out = '', cx = x;
-    for (const [s, fill, weight = 400] of segs) {
-      out += this.text(cx, y, s, { fill, weight, size });
+    for (const [s, role = 'text', weight = 400] of toks) {
+      const fill = role.startsWith('#') ? role : this.c[role] ?? this.c.text;
+      if (s.trim()) out += this.text(cx, y, s, { fill, weight, size, italic: role === 'com' });
       cx += s.length * size * CW;
     }
+    return [out, cx];
+  }
+
+  line(x, y, toks, start, size = FS) {
+    const [out] = this.tokens(x, y, toks, size);
     return `<g class="${this.anim('print', start)}">${out}</g>`;
   }
 
-  /** Prompt + typed command. Returns [svg, endTime]. */
+  /** Code block with a line-number gutter. Each line appears after the previous one. */
+  code(x, y, lines, start, step = 0.16, { firstLine = 1, cursor = true } = {}) {
+    let out = '', t = start, endX = x + 56;
+    lines.forEach((toks, i) => {
+      const ly = y + i * LH;
+      const [svg, ex] = this.tokens(x + 56, ly, toks);
+      out += `<g class="${this.anim('print', t)}">${this.text(x + 36, ly, String(firstLine + i), { fill: this.c.gutter, size: 15, anchor: 'end' })}${svg}</g>`;
+      endX = ex;
+      t += step;
+    });
+    const ly = y + (lines.length - 1) * LH;
+    if (cursor) out += `<g class="${this.anim('print', t)}"><rect x="${endX + 2}" y="${ly - 16}" width="2" height="21" fill="${this.c.text}" class="cursor"/></g>`;
+    return [out, t];
+  }
+
+  /** Prompt + typed command for the integrated terminal. Returns [svg, endTime]. */
   command(x, y, cmd, start, perChar = 0.045) {
-    const c = this.c;
-    const promptSegs = [[`${config.username}@${config.host}`, c.prompt, 700], [':', c.text], ['~', c.path, 700], ['$ ', c.text]];
-    let out = this.line(x, y, promptSegs, start);
-    let cx = x + promptSegs.reduce((s, [t]) => s + t.length, 0) * FS * CW;
+    const toks = [[`${config.username}@${config.host}`, 'ok', 700], [':', 'text'], ['~', 'prop', 700], ['$ ', 'text']];
+    let out = this.line(x, y, toks, start);
+    let cx = x + toks.reduce((s, [t]) => s + t.length, 0) * FS * CW;
     let t = start + 0.25;
     for (const ch of cmd) {
       if (ch !== ' ') out += this.text(cx, y, ch, { cls: this.anim('print', t) });
@@ -155,37 +177,75 @@ class Card {
     return [out, t + 0.2];
   }
 
-  async svg(title, body, alt) {
-    const c = this.c;
-    const bar = 40;
-    const dots = ['#FF5F57', '#FEBC2E', '#28C840'].map((col, i) => `<circle cx="${24 + i * 22}" cy="${bar / 2}" r="6.5" fill="${col}"/>`).join('');
-    const ttl = this.text(this.w / 2, 26, title, { fill: c.muted, size: 15, anchor: 'middle' });
-    const sample = this.sample ? this.text(this.w - 18, 26, '[ sample data ]', { fill: c.warn, size: 14, anchor: 'end' }) : '';
+  tab(x, name, icon, active, y = TITLE_H) {
+    const c = this.c, size = 13;
+    const w = 26 + 22 + name.length * size * CW + (active ? 34 : 18);
+    let out = `<rect x="${x}" y="${y}" width="${w}" height="${TABS_H}" fill="${active ? c.bg : c.chrome}"/>`;
+    if (active) out += `<rect x="${x}" y="${y}" width="${w}" height="2" fill="${c.accent}"/>`;
+    out += `<line x1="${x + w}" y1="${y}" x2="${x + w}" y2="${y + TABS_H}" stroke="${c.border}"/>`;
+    if (icon) out += this.text(x + 14, y + 23, icon[0], { size: 11, weight: 700, fill: icon[1] });
+    out += this.text(x + 26 + (icon ? 22 : 0) - (icon ? 0 : 22), y + 23, name, { size, fill: active ? c.text : c.muted });
+    if (active) out += this.text(x + w - 18, y + 23, 'x', { size: 13, fill: c.muted, anchor: 'middle' });
+    return [out, w];
+  }
+
+  /** Editor window: title bar, tab strip, optional status bar. */
+  async svg(alt, body, { title = '', tabs = [], status = null, bare = false } = {}) {
+    const c = this.c, w = this.w, h = this.h;
+    let chrome = '';
+    if (!bare) {
+      const dots = ['#FF5F57', '#FEBC2E', '#28C840'].map((col, i) => `<circle cx="${20 + i * 20}" cy="${TITLE_H / 2}" r="6" fill="${col}"/>`).join('');
+      chrome += `<path d="M0.5 ${TITLE_H + (tabs.length ? TABS_H : 0)}V10.5a10 10 0 0 1 10-10h${w - 21}a10 10 0 0 1 10 10V${TITLE_H + (tabs.length ? TABS_H : 0)}Z" fill="${c.chrome}"/>`;
+      chrome += dots + this.text(w / 2, 22, title, { size: 13, fill: c.muted, anchor: 'middle' });
+      if (this.sample) chrome += this.text(w - 16, 22, 'sample data', { size: 12, fill: c.warn, anchor: 'end' });
+      if (tabs.length) {
+        chrome += `<line x1="0.5" y1="${TITLE_H + TABS_H - 0.5}" x2="${w - 0.5}" y2="${TITLE_H + TABS_H - 0.5}" stroke="${c.border}"/>`;
+        let x = 0.5;
+        for (const tb of tabs) {
+          if (tb.at != null) x = tb.at;
+          const [svg, tw] = this.tab(x, tb.name, tb.icon, tb.active);
+          chrome += svg;
+          x += tw;
+        }
+      } else {
+        chrome += `<line x1="0.5" y1="${TITLE_H}" x2="${w - 0.5}" y2="${TITLE_H}" stroke="${c.border}"/>`;
+      }
+      if (status) {
+        chrome += `<path d="M0.5 ${h - STATUS_H}H${w - 0.5}V${h - 10.5}a10 10 0 0 1-10 10H10.5a10 10 0 0 1-10-10Z" fill="${c.status}"/>`;
+        let x = 14;
+        for (const s of status.left ?? []) { chrome += this.text(x, h - 8, s, { size: 13, fill: c.statusText }); x += s.length * 13 * CW + 22; }
+        x = w - 14;
+        for (const s of status.right ?? []) { chrome += this.text(x, h - 8, s, { size: 13, fill: c.statusText, anchor: 'end' }); x -= s.length * 13 * CW + 22; }
+      }
+    }
     const fonts = await fontCss(this.chars);
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${this.w}" height="${this.h}" viewBox="0 0 ${this.w} ${this.h}" role="img" aria-label="${esc(alt)}">
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(alt)}">
 <title>${esc(alt)}</title>
 <style>${fonts}
 text{font-family:JBM,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
-.t-pop,.t-flip,.t-drop{transform-box:fill-box;transform-origin:center}
+.t-pop,.t-flip,.t-rise{transform-box:fill-box;transform-origin:center}
 .t-growY{transform-box:fill-box;transform-origin:top}
 .t-growX{transform-box:fill-box;transform-origin:left}
 .cursor{animation:blink 1s step-end infinite}@keyframes blink{50%{opacity:0}}
 ${this.css}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>
-<rect x="0.5" y="0.5" width="${this.w - 1}" height="${this.h - 1}" rx="12" fill="${c.bg}" stroke="${c.border}"/>
-<path d="M0.5 ${bar}V12.5a12 12 0 0 1 12-12h${this.w - 25}a12 12 0 0 1 12 12V${bar}Z" fill="${c.bar}"/>
-<line x1="0.5" y1="${bar}" x2="${this.w - 0.5}" y2="${bar}" stroke="${c.border}"/>
-${dots}${ttl}${sample}
+<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="10" fill="${c.bg}"/>
+${chrome}
 ${body}
+<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="10" fill="none" stroke="${c.border}"/>
 </svg>`;
   }
 }
 
+const ICON = {
+  ts: ['TS', '#3178C6'], json: ['{}', '#B08800'], md: ['MD', '#0969DA'], img: ['IMG', '#8250DF'],
+  git: ['GIT', '#F05033'], ext: ['EXT', '#1A7F37'], svg: ['SVG', '#BF8700'], sh: ['$_', '#57606A'],
+};
+
 // ---------------------------------------------------------------- icons
 function iconFor(key, size, color) {
-  const map = { github: 'siGithub' };
-  const si = icons[map[key] ?? 'si' + key[0].toUpperCase() + key.slice(1)];
+  const si = icons['si' + key[0].toUpperCase() + key.slice(1)];
   const s = size / 24;
   if (si) return `<g transform="scale(${s})"><path d="${si.path}" fill="${color}"/></g>`;
   // Simple line icons for logos simple-icons doesn't ship.
@@ -199,14 +259,14 @@ function iconFor(key, size, color) {
   return `<g transform="scale(${s})">${shapes[key] ?? `<path d="M8 6l-5 6 5 6M16 6l5 6-5 6" ${line}/>`}</g>`;
 }
 
-// Icons in a theme-appropriate tone: use the brand colour unless it's too close to the background.
+// Brand colour unless it's too close to the background.
 function brandColor(key, c, dark) {
   const si = icons['si' + key[0].toUpperCase() + key.slice(1)];
   if (!si) return c.text;
   const hex = si.hex;
   const lum = (parseInt(hex.slice(0, 2), 16) * 299 + parseInt(hex.slice(2, 4), 16) * 587 + parseInt(hex.slice(4, 6), 16) * 114) / 1000;
-  if (dark && lum < 60) return c.text;
-  if (!dark && lum > 215) return c.text;
+  if (dark && lum < 70) return c.text;
+  if (!dark && lum > 200) return c.text;
   return '#' + hex;
 }
 
@@ -217,7 +277,7 @@ async function avatarGrid(n) {
     if (!(await exists(file))) continue;
     let img = sharp(file);
     const meta = await img.metadata();
-    if (config.photoCrop) {
+    if (config.photoCrop && !config.photo) {
       const { left, top, size } = config.photoCrop;
       const k = meta.width / (config.photoCrop.sourceWidth ?? meta.width);
       img = img.extract({ left: Math.round(left * k), top: Math.round(top * k), width: Math.round(size * k), height: Math.round(size * k) });
@@ -231,6 +291,8 @@ async function avatarGrid(n) {
 // ---------------------------------------------------------------- cards
 const C = config;
 const calDays = data.calendar.days;
+const str = (s) => [`"${s}"`, 'str'];
+const P = (s) => [s, 'text'];
 
 function streaks(days) {
   let longest = { len: 0, start: null, end: null }, run = 0, runStart = null;
@@ -241,7 +303,6 @@ function streaks(days) {
       if (run > longest.len) longest = { len: run, start: runStart, end: i };
     } else run = 0;
   });
-  // current: ends today or yesterday
   let i = days.length - 1;
   if (days[i]?.count === 0) i--;
   let cur = 0;
@@ -251,263 +312,313 @@ function streaks(days) {
 }
 
 const shortDate = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const ident = (s) => s.replace(/[^A-Za-z0-9_]/g, '_');
+const branchStatus = (extra = []) => ({ left: ['main', '0 errors', ...extra] });
 
 async function header(theme, dark) {
-  const k = new Card(1280, 450, theme, 13);
+  const k = new Card(1280, 470, theme, 13);
   k.sample = SAMPLE;
   const c = theme;
-  let [body, t] = k.command(40, 82, 'neofetch', 0.2);
-  // avatar as squares
-  const N = 30, cell = 10, gap = 1, ax = 40, ay = 104;
-  const grid = await avatarGrid(N);
-  if (grid) {
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const v = grid[y * N + x];
-      const level = Math.max(0, Math.min(4, Math.floor((dark ? v : 1 - v) * 5)));
-      body += `<rect x="${ax + x * (cell + gap)}" y="${ay + y * (cell + gap)}" width="${cell}" height="${cell}" rx="2" fill="${c.squares[level]}" class="${k.anim('pop', t + (x + y) * 0.022)}"/>`;
-    }
-  } else {
-    // fallback: the initial in a 5x7 pixel font on a contribution-style grid
-    const glyph = ['11111', '00100', '00100', '00100', '00100', '00100', '00100'];
-    const r = rng(7);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const gx = Math.floor((x - 5) / 4), gy = Math.floor((y - 1) / 4);
-      const on = gx >= 0 && gx < 5 && gy >= 0 && gy < 7 && glyph[gy][gx] === '1';
-      body += `<rect x="${ax + x * (cell + gap)}" y="${ay + y * (cell + gap)}" width="${cell}" height="${cell}" rx="2" fill="${c.squares[on ? 4 : Math.floor(r() * 2)]}" class="${k.anim('pop', t + (x + y) * 0.022)}"/>`;
-    }
-  }
-  // info column
-  const ix = 400;
-  let y = 128;
-  t += 0.6;
-  const user = `${C.username}@${C.host}`;
-  body += k.line(ix, y, [[C.username, c.prompt, 700], ['@', c.text], [C.host, c.prompt, 700]], t);
-  y += 22;
-  body += k.line(ix, y, [['-'.repeat(user.length), c.muted]], (t += 0.1));
+  const split = 840;
   const years = new Date().getUTCFullYear() - C.codingSince;
-  const rows = [
-    ['Name', C.name],
-    ['Role', C.role],
-    ['Location', C.location],
-    ['Focus', C.focus],
-    ['Stack', C.stack.slice(0, 5).map((s) => s.name).join(', ')],
-    ['Uptime', `${years}+ years (since ${C.codingSince})`],
-    ['Activity', `${fmt(data.calendar.total)} contributions in the last year`],
+  const lines = [
+    [[`// Hi there, I'm ${C.name}. Welcome to my GitHub!`, 'com']],
+    [['export const ', 'kw'], [ident(C.username), 'fn'], [' = {', 'text']],
+    [['  name', 'prop'], P(': '), str(C.name), P(',')],
+    [['  role', 'prop'], P(': '), str(C.role), P(',')],
+    [['  location', 'prop'], P(': '), str(C.location), P(',')],
+    [['  focus', 'prop'], P(': '), str(C.focus), P(',')],
+    [['  stack', 'prop'], P(': ['), ...C.stack.slice(0, 5).flatMap((s, i) => [str(s.name), P(i < 4 ? ', ' : '')]), P('],')],
+    [['  codingSince', 'prop'], P(': '), [String(C.codingSince), 'num'], P(', '), [`// ${years}+ years`, 'com']],
+    [['  contributions', 'prop'], P(': '), [String(data.calendar.total), 'num'], P(', '), ['// last 12 months', 'com']],
+    [['};', 'text']],
   ];
-  for (const [key, val] of rows) {
-    y += 32;
-    body += k.line(ix, y, [[key, c.key, 700], [': ', c.text], [val, c.text]], (t += 0.18));
+  let [body, t] = k.code(16, 102, lines, 0.3, 0.18);
+  // split pane divider + avatar preview
+  body += `<line x1="${split}" y1="${TITLE_H}" x2="${split}" y2="${k.h - STATUS_H}" stroke="${c.border}"/>`;
+  const N = 30, cell = 10, gap = 1, size = N * (cell + gap) - gap;
+  const ax = split + (k.w - split - size) / 2, ay = TITLE_H + TABS_H + (k.h - TITLE_H - TABS_H - STATUS_H - size) / 2;
+  const grid = await avatarGrid(N);
+  const r = rng(7);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let level;
+    if (grid) {
+      const v = grid[y * N + x];
+      level = Math.max(0, Math.min(4, Math.floor((dark ? v : 1 - v) * 5)));
+    } else {
+      const gx = Math.floor((x - 5) / 4), gy = Math.floor((y - 1) / 4);
+      const glyph = ['11111', '00100', '00100', '00100', '00100', '00100', '00100'];
+      level = gx >= 0 && gx < 5 && gy >= 0 && gy < 7 && glyph[gy][gx] === '1' ? 4 : Math.floor(r() * 2);
+    }
+    body += `<rect x="${ax + x * (cell + gap)}" y="${ay + y * (cell + gap)}" width="${cell}" height="${cell}" rx="2" fill="${c.squares[level]}" class="${k.anim('pop', 0.4 + (x + y) * 0.03)}"/>`;
   }
-  y += 26;
-  t += 0.2;
-  const pal = [c.err, c.warn, c.prompt, c.path, c.key, ...c.squares.slice(1).reverse()];
-  pal.slice(0, 8).forEach((col, i) => {
-    body += `<rect x="${ix + i * 34}" y="${y}" width="30" height="30" rx="4" fill="${col}" class="${k.anim('pop', t + i * 0.07)}"/>`;
+  return k.svg(`${C.name}: ${C.role}, ${C.location}. ${data.calendar.total} contributions in the last year.`, body, {
+    title: `${ident(C.username)}.ts - ${C.username}`,
+    tabs: [
+      { name: `${ident(C.username)}.ts`, icon: ICON.ts, active: true },
+      { name: 'stack.json', icon: ICON.json },
+      { name: 'README.md', icon: ICON.md },
+      { name: 'avatar.png', icon: ICON.img, active: true, at: split },
+    ],
+    status: { left: ['main', '0 errors', `${fmt(data.calendar.total)} contributions`], right: ['TypeScript', 'UTF-8', 'Ln 10, Col 3'] },
   });
-  return k.svg(`${user}: ~`, body, `${C.name} — ${C.role}, ${C.location}`);
 }
 
 async function about(theme) {
   const n = C.about.length;
-  const k = new Card(1280, 120 + n * 44 + 20, theme, 12);
+  const rowH = 42, y0 = 156;
+  const k = new Card(1280, y0 + (n - 1) * rowH + 24 + STATUS_H + 10, theme, 12);
   const c = theme;
-  let [body, t] = k.command(40, 82, 'git log --graph --oneline --decorate', 0.2);
-  const y0 = 130, gx = 52;
-  body += `<rect x="${gx - 1.5}" y="${y0 - 6}" width="3" height="${(n - 1) * 44 + 12}" fill="${c.prompt}" class="${k.anim('growY', t + 0.1, n * 0.35)}"/>`;
+  const colDate = 1010, colHash = 1180;
+  let body = '';
+  // column header
+  body += k.text(28, 104, 'GRAPH', { size: 12, weight: 700, fill: c.muted });
+  body += k.text(110, 104, 'DESCRIPTION', { size: 12, weight: 700, fill: c.muted });
+  body += k.text(colDate, 104, 'DATE', { size: 12, weight: 700, fill: c.muted });
+  body += k.text(colHash, 104, 'COMMIT', { size: 12, weight: 700, fill: c.muted });
+  body += `<line x1="16" y1="118" x2="${k.w - 16}" y2="118" stroke="${c.border}"/>`;
+  const gx = 50, t = 0.4;
+  body += `<rect x="${gx - 1.5}" y="${y0 - 6}" width="3" height="${(n - 1) * rowH}" fill="${c.prop}" class="${k.anim('growY', t, n * 0.3)}"/>`;
   C.about.forEach((e, i) => {
-    const y = y0 + i * 44;
-    const st = t + 0.15 + i * 0.35;
-    body += `<rect x="${gx - 7}" y="${y - 13}" width="14" height="14" rx="3" fill="${i === 0 ? c.warn : c.prompt}" class="${k.anim('pop', st)}"/>`;
-    const segs = [[hash7(e.message), c.warn], [' ', c.text]];
-    if (i === 0) segs.push(['(', c.warn], ['HEAD -> ', c.path, 700], ['main', c.prompt, 700], [') ', c.warn]);
-    segs.push([e.message, c.text], ['  · ' + e.when, c.muted]);
-    body += k.line(gx + 24, y, segs, st);
+    const y = y0 + i * rowH, st = t + 0.1 + i * 0.3;
+    let row = '';
+    if (i === 0) row += `<rect x="12" y="${y - 26}" width="${k.w - 24}" height="${rowH - 4}" rx="6" fill="${c.sel}"/>`;
+    row += `<circle cx="${gx}" cy="${y - 6}" r="${i === 0 ? 8 : 6}" fill="${c.bg}" stroke="${c.prop}" stroke-width="3"/>`;
+    let x = 110;
+    if (i === 0) {
+      const bw = 'HEAD -> main'.length * 14 * CW + 18;
+      row += `<rect x="${x}" y="${y - 22}" width="${bw}" height="24" rx="12" fill="${c.bg}" stroke="${c.prop}"/>` + k.text(x + 9, y - 5, 'HEAD -> main', { size: 14, weight: 700, fill: c.prop });
+      x += bw + 12;
+    }
+    const m = e.message.match(/^(\w+)(\([^)]*\))?(:)(.*)$/);
+    const toks = m ? [[m[1], 'kw', 700], [m[2] ?? '', 'fn'], [':', 'text'], [m[4], 'text']] : [[e.message, 'text']];
+    row += k.tokens(x, y, toks)[0];
+    row += k.text(colDate, y, e.when, { size: 15, fill: c.muted });
+    row += k.text(colHash, y, hash7(e.message), { size: 15, fill: c.const });
+    body += `<g class="${k.anim('rise', st)}">${row}</g>`;
   });
-  return k.svg('git log', body, `About ${C.name}: ` + C.about.map((e) => `${e.message} (${e.when})`).join('; '));
+  return k.svg(`About ${C.name}: ` + C.about.map((e) => `${e.message} (${e.when})`).join('; '), body, {
+    title: `Git Graph - ${C.username}`,
+    tabs: [{ name: 'Git Graph', icon: ICON.git, active: true }, { name: 'CHANGELOG.md', icon: ICON.md }],
+    status: { left: ['main', `${n} commits shown`], right: ['Git Graph'] },
+  });
 }
 
 async function stack(theme, dark) {
   const per = 8, rows = Math.ceil(C.stack.length / per);
-  const tw = 140, th = 112, gap = 10;
-  const k = new Card(1280, 110 + rows * (th + gap) + 20, theme, 12);
+  const tw = 142, th = 112, gap = 10, top = 122;
+  const k = new Card(1280, top + rows * (th + gap) + 8 + STATUS_H, theme, 12);
   const c = theme;
-  let [body, t] = k.command(40, 82, 'ls ~/.stack', 0.2);
+  let body = k.text(28, 104, 'INSTALLED', { size: 12, weight: 700, fill: c.muted });
+  body += `<rect x="108" y="90" width="${String(C.stack.length).length * 8 + 16}" height="18" rx="9" fill="${c.status}"/>` + k.text(108 + (String(C.stack.length).length * 8 + 16) / 2, 104, String(C.stack.length), { size: 12, weight: 700, fill: c.statusText, anchor: 'middle' });
   const x0 = (1280 - (per * tw + (per - 1) * gap)) / 2;
   C.stack.forEach((s, i) => {
-    const x = x0 + (i % per) * (tw + gap), y = 108 + Math.floor(i / per) * (th + gap);
+    const x = x0 + (i % per) * (tw + gap), y = top + Math.floor(i / per) * (th + gap);
     const col = brandColor(s.icon, c, dark);
-    body += `<g class="${k.anim('flip', t + i * 0.12, 0.45)}"><rect x="${x}" y="${y}" width="${tw}" height="${th}" rx="8" fill="${c.bar}" stroke="${c.border}"/>`
+    body += `<g class="${k.anim('flip', 0.3 + i * 0.1, 0.45)}"><rect x="${x}" y="${y}" width="${tw}" height="${th}" rx="8" fill="${c.chrome}" stroke="${c.border}"/>`
       + `<g transform="translate(${x + tw / 2 - 20} ${y + 18})">${iconFor(s.icon, 40, col)}</g>`
-      + k.text(x + tw / 2, y + 90, s.name, { size: 16, anchor: 'middle', fill: c.text }) + '</g>';
+      + k.text(x + tw / 2, y + 90, s.name, { size: 15, anchor: 'middle', fill: c.text }) + '</g>';
   });
-  return k.svg('~/.stack', body, `Tech stack: ${C.stack.map((s) => s.name).join(', ')}`);
+  return k.svg(`Tech stack: ${C.stack.map((s) => s.name).join(', ')}`, body, {
+    title: 'Extensions - Installed',
+    tabs: [{ name: 'Extensions: Installed', icon: ICON.ext, active: true }],
+    status: { left: ['main', `${C.stack.length} extensions`], right: ['All up to date'] },
+  });
 }
 
 async function stats(theme) {
   const k = new Card(630, 380, theme, 12);
   k.sample = SAMPLE;
   const c = theme;
-  let [body, t] = k.command(30, 82, 'gh stats --all-time', 0.2);
-  const items = [['commits', data.stats.commits], ['PRs', data.stats.pullRequests], ['issues', data.stats.issues], ['stars', data.stats.stars], ['repos', data.stats.repos]];
+  const items = [['commits', data.stats.commits], ['pullRequests', data.stats.pullRequests], ['issues', data.stats.issues], ['stars', data.stats.stars], ['repos', data.stats.repos]];
+  const lines = [[P('{')], ...items.map(([key, v], i) => [P('  '), [`"${key}"`, 'prop'], P(': '), [String(v), 'num'], P(i < items.length - 1 ? ',' : '')]), [P('}')], [['// log scale, public repos', 'com']]];
+  let [body, t] = k.code(8, 102, lines, 0.3, 0.15);
   const maxLog = Math.log10(Math.max(...items.map(([, v]) => v), 10) + 1);
-  const sq = 14, sg = 4, maxSq = 18;
-  items.forEach(([label, v], i) => {
-    const y = 140 + i * 48;
-    const st = t + i * 0.3;
-    body += k.line(30, y, [[label.padEnd(8), c.key, 700]], st);
+  const sq = 12, sg = 3, maxSq = 13, bx = 630 - 22 - maxSq * (sq + sg) + sg;
+  items.forEach(([, v], i) => {
+    const y = 102 + (i + 1) * LH;
     const n = v > 0 ? Math.max(1, Math.round((Math.log10(v + 1) / maxLog) * maxSq)) : 0;
     for (let j = 0; j < maxSq; j++) {
       const lvl = j < n ? Math.min(4, 1 + Math.floor((j / maxSq) * 4)) : 0;
-      body += `<rect x="${140 + j * (sq + sg)}" y="${y - 14}" width="${sq}" height="${sq}" rx="3" fill="${c.squares[lvl]}" class="${k.anim(j < n ? 'drop' : 'fade', st + 0.1 + j * 0.04)}"/>`;
+      body += `<rect x="${bx + j * (sq + sg)}" y="${y - 12}" width="${sq}" height="${sq}" rx="3" fill="${c.squares[lvl]}" class="${k.anim('pop', 0.5 + i * 0.15 + j * 0.05)}"/>`;
     }
-    body += k.text(600, y, fmt(v), { anchor: 'end', weight: 700, fill: c.text, cls: k.anim('pop', st + 0.1 + n * 0.04) });
   });
-  body += k.text(30, 362, 'log scale · public data', { size: 13, fill: c.muted });
-  return k.svg('gh stats', body, `GitHub stats: ${items.map(([l, v]) => `${fmt(v)} ${l}`).join(', ')}`);
+  return k.svg(`GitHub stats: ${items.map(([l, v]) => `${fmt(v)} ${l}`).join(', ')}`, body, {
+    title: 'stats.jsonc',
+    tabs: [{ name: 'stats.jsonc', icon: ICON.json, active: true }],
+    status: { left: ['main'], right: ['JSON with Comments'] },
+  });
 }
 
 async function languages(theme) {
   const k = new Card(630, 380, theme, 12);
   k.sample = SAMPLE;
   const c = theme;
-  let [body, t] = k.command(30, 82, 'gh linguist', 0.2);
   const total = data.languages.reduce((s, l) => s + l.size, 0) || 1;
-  let top = data.languages.slice(0, 6).map((l) => ({ ...l, pct: (l.size / total) * 100 }));
+  const top = data.languages.slice(0, 6).map((l) => ({ ...l, pct: (l.size / total) * 100 }));
   const rest = 100 - top.reduce((s, l) => s + l.pct, 0);
-  if (rest > 0.5) top.push({ name: 'Other', color: c.muted, pct: rest });
-  // largest-remainder rounding to exactly 100 squares
+  if (rest > 0.5) top.push({ name: 'Other', color: c.gutter, pct: rest });
   const counts = top.map((l) => Math.floor(l.pct));
   const order = top.map((l, i) => [l.pct - Math.floor(l.pct), i]).sort((a, b) => b[0] - a[0]);
   for (let i = 0; counts.reduce((a, b) => a + b, 0) < 100; i++) counts[order[i % order.length][1]]++;
-  const cells = counts.flatMap((n, i) => Array(n).fill(top[i].color || c.muted));
-  const s = 22, g = 4, x0 = 30, y0 = 106;
+  const cells = counts.flatMap((n, i) => Array(n).fill(top[i].color || c.gutter));
+  const s = 21, g = 4, x0 = 26, y0 = 90;
+  let body = '';
   cells.forEach((col, i) => {
     const x = i % 10, y = Math.floor(i / 10);
-    body += `<rect x="${x0 + x * (s + g)}" y="${y0 + y * (s + g)}" width="${s}" height="${s}" rx="4" fill="${col}" class="${k.anim('pop', t + i * 0.025)}"/>`;
+    body += `<rect x="${x0 + x * (s + g)}" y="${y0 + y * (s + g)}" width="${s}" height="${s}" rx="4" fill="${col}" class="${k.anim('pop', 0.3 + i * 0.025)}"/>`;
   });
   top.forEach((l, i) => {
-    const y = 128 + i * 34, st = t + 0.3 + i * 0.2;
-    body += `<rect x="320" y="${y - 14}" width="16" height="16" rx="3" fill="${l.color || c.muted}" class="${k.anim('pop', st)}"/>`;
-    body += k.line(346, y, [[l.name.padEnd(12).slice(0, 12), c.text], [(l.pct.toFixed(1) + '%').padStart(6), c.muted]], st);
+    const y = 112 + i * 33, st = 0.5 + i * 0.2;
+    body += `<g class="${k.anim('rise', st)}"><rect x="306" y="${y - 13}" width="15" height="15" rx="3" fill="${l.color || c.gutter}"/>`
+      + k.tokens(332, y, [[l.name.padEnd(12).slice(0, 12), 'text'], [(l.pct.toFixed(1) + '%').padStart(6), 'muted']], 17)[0] + '</g>';
   });
-  return k.svg('languages', body, `Languages by code size: ${top.map((l) => `${l.name} ${l.pct.toFixed(1)}%`).join(', ')}`);
+  return k.svg(`Languages by code size: ${top.map((l) => `${l.name} ${l.pct.toFixed(1)}%`).join(', ')}`, body, {
+    title: 'Preview languages.md',
+    tabs: [{ name: 'Preview languages.md', icon: ICON.md, active: true }],
+    status: { left: ['main'], right: ['1 square = 1%'] },
+  });
 }
 
 async function streak(theme) {
-  const k = new Card(1280, 340, theme, 14);
+  const k = new Card(1280, 336, theme, 14);
   k.sample = SAMPLE;
   const c = theme;
-  let [body, t] = k.command(40, 82, 'git calendar --last-year', 0.2);
   const days = calDays;
   const { longest, current } = streaks(days);
   const first = new Date(days[0].date + 'T00:00:00Z').getUTCDay();
   const max = Math.max(...days.map((d) => d.count), 1);
   const lvl = (n) => (n === 0 ? 0 : Math.min(4, 1 + Math.floor((n / max) * 3.999)));
-  const s = 14, g = 3, x0 = 40, y0 = 130;
-  let lastMonth = -1, lastLabelX = -99;
+  const s = 14, g = 3, x0 = 28, y0 = 112;
+  let body = '', lastMonth = -1, lastLabelX = -99;
+  const t = 0.3;
   days.forEach((d, i) => {
     const idx = i + first, col = Math.floor(idx / 7), row = idx % 7;
     const x = x0 + col * (s + g), y = y0 + row * (s + g);
     const m = new Date(d.date + 'T00:00:00Z').getUTCMonth();
-    if (row === 0 || i === 0) {
-      if (m !== lastMonth && col < 52 && x - lastLabelX > 40) {
-        body += k.text(x, y0 - 10, new Date(d.date + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }), { size: 13, fill: c.muted });
-        lastMonth = m;
-        lastLabelX = x;
-      }
+    if ((row === 0 || i === 0) && m !== lastMonth && col < 52 && x - lastLabelX > 40) {
+      body += k.text(x, y0 - 10, new Date(d.date + 'T00:00:00Z').toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }), { size: 13, fill: c.muted });
+      lastMonth = m;
+      lastLabelX = x;
     }
     body += `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="3" fill="${c.squares[lvl(d.count)]}" class="${k.anim('pop', t + col * 0.03)}"/>`;
   });
-  // longest streak lights up one day at a time
-  const lt = t + 53 * 0.03 + 0.5;
+  const lt = t + 53 * 0.03 + 0.4;
   if (longest.len) {
     const step = Math.min(0.12, 4 / longest.len);
     for (let i = longest.start; i <= longest.end; i++) {
       const idx = i + first, col = Math.floor(idx / 7), row = idx % 7;
-      body += `<rect x="${x0 + col * (s + g) - 1.5}" y="${y0 + row * (s + g) - 1.5}" width="${s + 3}" height="${s + 3}" rx="4" fill="${c.warn}" stroke="${c.bg}" stroke-width="1" class="${k.anim('pop', lt + (i - longest.start) * step, 0.25)}"/>`;
+      body += `<rect x="${x0 + col * (s + g) - 1.5}" y="${y0 + row * (s + g) - 1.5}" width="${s + 3}" height="${s + 3}" rx="4" fill="${c.const}" stroke="${c.bg}" class="${k.anim('pop', lt + (i - longest.start) * step, 0.25)}"/>`;
     }
   }
-  // legend
-  const ly = y0 + 7 * (s + g) + 22;
+  const ly = y0 + 7 * (s + g) + 24;
   body += k.text(x0, ly + 2, 'less', { size: 13, fill: c.muted });
   c.squares.forEach((col, i) => (body += `<rect x="${x0 + 44 + i * (s + g)}" y="${ly - 11}" width="${s}" height="${s}" rx="3" fill="${col}"/>`));
   body += k.text(x0 + 44 + 5 * (s + g) + 6, ly + 2, 'more', { size: 13, fill: c.muted });
-  body += `<rect x="${x0 + 250}" y="${ly - 11}" width="${s}" height="${s}" rx="3" fill="${c.warn}"/>`;
+  body += `<rect x="${x0 + 250}" y="${ly - 11}" width="${s}" height="${s}" rx="3" fill="${c.const}"/>`;
   body += k.text(x0 + 272, ly + 2, 'longest streak', { size: 13, fill: c.muted });
-  // side stats
   const sx = 990;
+  body += `<line x1="${sx - 26}" y1="${TITLE_H + TABS_H + 14}" x2="${sx - 26}" y2="${k.h - STATUS_H - 14}" stroke="${c.border}"/>`;
   const range = (r) => (r.len ? `${shortDate(days[r.start].date)} - ${shortDate(days[r.end].date)}` : 'no streak yet');
   const blocks = [
-    ['total', `${fmt(data.calendar.total)}`, `${shortDate(days[0].date)} - now`],
-    ['current streak', `${current.len} day${current.len === 1 ? '' : 's'}`, range(current)],
-    ['longest streak', `${longest.len} day${longest.len === 1 ? '' : 's'}`, range(longest)],
+    ['TOTAL', `${fmt(data.calendar.total)}`, `${shortDate(days[0].date)} - now`, 'ok'],
+    ['CURRENT STREAK', `${current.len} day${current.len === 1 ? '' : 's'}`, range(current), 'prop'],
+    ['LONGEST STREAK', `${longest.len} day${longest.len === 1 ? '' : 's'}`, range(longest), 'const'],
   ];
-  blocks.forEach(([label, val, sub], i) => {
-    const y = 128 + i * 64, st = lt + 0.2 + i * 0.25;
-    body += `<g class="${k.anim('fade', st)}">` + k.text(sx, y, label, { size: 14, fill: c.muted })
-      + k.text(sx, y + 26, val, { size: 24, weight: 700, fill: i === 2 ? c.warn : c.prompt })
-      + k.text(sx, y + 46, sub, { size: 12, fill: c.muted }) + '</g>';
+  blocks.forEach(([label, val, sub, role], i) => {
+    const y = 104 + i * 66, st = 0.4 + i * 0.25;
+    body += `<g class="${k.anim('rise', st)}">` + k.text(sx, y, label, { size: 12, weight: 700, fill: c.muted })
+      + k.text(sx, y + 27, val, { size: 24, weight: 700, fill: c[role] })
+      + k.text(sx, y + 47, sub, { size: 12, fill: c.muted }) + '</g>';
   });
-  return k.svg('contributions', body, `${fmt(data.calendar.total)} contributions in the last year. Current streak ${current.len} days, longest streak ${longest.len} days.`);
+  return k.svg(`${fmt(data.calendar.total)} contributions in the last year. Current streak ${current.len} days, longest streak ${longest.len} days.`, body, {
+    title: 'Preview contributions.svg',
+    tabs: [{ name: 'Preview contributions.svg', icon: ICON.svg, active: true }],
+    status: { left: ['main', `${fmt(data.calendar.total)} contributions`], right: ['last 12 months'] },
+  });
 }
 
 async function projectsHead(theme) {
-  const k = new Card(1280, 130, theme, 12);
-  const c = theme;
-  let [body, t] = k.command(40, 82, 'ls -la ~/projects', 0.2);
-  body += k.line(40, 112, [[`total ${C.projects.length}`, c.muted], ['  ·  pinned work, click a card to open the repo', c.muted]], t);
-  return k.svg('~/projects', body, 'Projects');
+  const k = new Card(1280, 150, theme, 12);
+  const lines = [
+    [['// ', 'com'], [`${C.projects.length} pinned repositories. Click a card to open it on GitHub.`, 'com']],
+    [['import ', 'kw'], P('{ '), ...C.projects.flatMap((p, i) => [[ident(p.name), 'fn'], P(i < C.projects.length - 1 ? ', ' : '')]), P(' } '), ['from ', 'kw'], str('./projects')],
+  ];
+  const [body] = k.code(16, 102, lines, 0.3, 0.25);
+  return k.svg('Projects', body, { title: 'projects/index.ts', tabs: [{ name: 'index.ts', icon: ICON.ts, active: true }] });
 }
 
 async function project(theme, p, i) {
-  const k = new Card(630, 230, theme, 12);
+  const k = new Card(630, 232, theme, 12);
   const c = theme;
-  let [body, t] = k.command(26, 82, 'cat README.md', 0.2 + i * 0.15);
-  body += k.line(26, 120, [['# ', c.muted], [p.name, c.path, 700]], t);
-  wrap(p.description, 46).slice(0, 2).forEach((ln, j) => (body += k.line(26, 152 + j * 26, [[ln, c.text]], t + 0.15 + j * 0.1)));
-  const langColor = data.languages.find((l) => l.name === p.language)?.color || data.repos?.find((r) => r.name === p.name)?.color || c.muted;
-  const y = 206, st = t + 0.5;
-  body += `<circle cx="34" cy="${y - 6}" r="7" fill="${langColor}" class="${k.anim('pop', st)}"/>`;
-  body += k.line(48, y, [[p.language, c.muted]], st);
-  let x = 48 + (p.language.length + 2) * 15 * CW + 20;
+  const desc = wrap(p.description, 46).slice(0, 2);
+  const lines = [[['# ', 'prop', 700], [p.name, 'prop', 700]], ...desc.map((d) => [P(d)])];
+  while (lines.length < 3) lines.push([P('')]);
+  let [body, t] = k.code(8, 102, lines, 0.3 + i * 0.15, 0.15, { cursor: false });
+  if (p.private) {
+    const w = 'Private'.length * 13 * CW + 18;
+    body += `<g class="${k.anim('pop', 0.4 + i * 0.15)}"><rect x="${630 - 18 - w}" y="${102 - 17}" width="${w}" height="22" rx="11" fill="none" stroke="${c.border}"/>` + k.text(630 - 18 - w / 2, 102 - 2, 'Private', { size: 13, fill: c.muted, anchor: 'middle' }) + '</g>';
+  }
+  const langColor = data.languages.find((l) => l.name === p.language)?.color || data.repos?.find((r) => r.name === p.name)?.color || c.gutter;
+  const y = 102 + 3 * LH + 8, st = t;
+  body += `<g class="${k.anim('print', st)}">${k.text(44, y, '4', { fill: c.gutter, size: 15, anchor: 'end' })}</g>`;
+  body += `<circle cx="72" cy="${y - 6}" r="7" fill="${langColor}" class="${k.anim('pop', st)}"/>`;
+  body += k.line(86, y, [[p.language, 'muted']], st, 16);
+  let x = 86 + p.language.length * 16 * CW + 16;
   p.tags.forEach((tag, j) => {
-    const w = (tag.length + 2) * 15 * CW + 6;
-    body += `<g class="${k.anim('pop', st + 0.15 + j * 0.12)}"><rect x="${x}" y="${y - 19}" width="${w}" height="26" rx="13" fill="${c.bar}" stroke="${c.border}"/>`
-      + k.text(x + w / 2, y - 1, tag, { size: 15, fill: c.key, anchor: 'middle' }) + '</g>';
+    const w = tag.length * 14 * CW + 20;
+    body += `<g class="${k.anim('pop', st + 0.15 + j * 0.12)}"><rect x="${x}" y="${y - 19}" width="${w}" height="26" rx="13" fill="${c.sel}"/>`
+      + k.text(x + w / 2, y - 1, tag, { size: 14, fill: c.prop, anchor: 'middle' }) + '</g>';
     x += w + 8;
   });
-  return k.svg(`~/projects/${p.name}`, body, `${p.name}: ${p.description} (${p.language}; ${p.tags.join(', ')})`);
+  return k.svg(`${p.name}: ${p.description} (${p.language}; ${p.tags.join(', ')})${p.private ? ' - private repository' : ''}`, body, {
+    title: `${p.name}/README.md`,
+    tabs: [{ name: 'README.md', icon: ICON.md, active: true }],
+  });
 }
 
 async function linkCard(theme, l, i, dark) {
-  const k = new Card(300, 100, theme, 12);
+  const k = new Card(300, 84, theme, 12);
   const c = theme;
   const col = brandColor(l.icon, c, dark);
-  let body = `<g class="${k.anim('pop', 0.4 + i * 0.15)}"><g transform="translate(36 52)">${iconFor(l.icon, 30, col)}</g>`
-    + k.text(82, 76, l.label, { size: 22, weight: 700, fill: c.text }) + k.text(270, 76, '->', { size: 20, fill: c.muted, anchor: 'end' }) + '</g>';
-  // no title text in bar for tiny cards
-  return (await k.svg('', body, `${l.label} link`)).replace(/<text x="150" y="26"[^>]*><\/text>/, '');
+  const body = `<rect x="0.5" y="0.5" width="299" height="3" rx="1.5" fill="${c.accent}"/>`
+    + `<g class="${k.anim('pop', 0.4 + i * 0.15)}"><g transform="translate(26 26)">${iconFor(l.icon, 32, col)}</g>`
+    + k.text(74, 51, l.label, { size: 22, weight: 700, fill: c.text }) + k.text(276, 51, '->', { size: 20, fill: c.muted, anchor: 'end' }) + '</g>';
+  return k.svg(`${l.label} link`, body, { bare: true });
 }
 
 async function footer(theme) {
-  const k = new Card(1280, 230, theme, 12);
+  const k = new Card(1280, 290, theme, 12);
   const c = theme;
-  let [body, t] = k.command(40, 82, 'git push origin main', 0.2);
+  let [body, t] = k.command(28, 104, 'git push origin main', 0.3);
   const objs = 40;
-  body += k.line(40, 116, [[`Enumerating objects: ${objs}, done.`, c.muted]], t);
+  body += k.line(28, 134, [[`Enumerating objects: ${objs}, done.`, 'muted']], t);
   t += 0.25;
-  body += k.line(40, 148, [['Writing objects: ', c.muted]], t);
-  const bx = 40 + 'Writing objects: '.length * FS * CW, s = 14, g = 4;
-  for (let i = 0; i < objs; i++) body += `<rect x="${bx + i * (s + g)}" y="${134}" width="${s}" height="${s}" rx="3" fill="${c.squares[1 + Math.min(3, Math.floor(i / 10))]}" class="${k.anim('pop', t + 0.1 + i * 0.06)}"/>`;
+  body += k.line(28, 164, [['Writing objects: ', 'muted']], t);
+  const bx = 28 + 'Writing objects: '.length * FS * CW, s = 13, g = 4;
+  for (let i = 0; i < objs; i++) body += `<rect x="${bx + i * (s + g)}" y="${152}" width="${s}" height="${s}" rx="3" fill="${c.squares[1 + Math.min(3, Math.floor(i / 10))]}" class="${k.anim('pop', t + 0.1 + i * 0.06)}"/>`;
   t += 0.2 + objs * 0.06;
-  body += k.line(bx + objs * (s + g) + 8, 148, [['100% (40/40)', c.muted]], t);
+  body += k.line(bx + objs * (s + g) + 8, 164, [['100% (40/40), done.', 'muted']], t);
   t += 0.3;
-  body += k.line(40, 186, [['Everything up-to-date', c.prompt, 700]], t);
+  body += k.line(28, 198, [['Everything up-to-date', 'ok', 700]], t);
   t += 0.3;
-  body += k.line(40, 214, [[`${C.username}@${C.host}`, c.prompt, 700], [':', c.text], ['~', c.path, 700], ['$ ', c.text]], t);
-  const cx = 40 + `${C.username}@${C.host}:~$ `.length * FS * CW;
-  body += `<g class="${k.anim('print', t)}"><rect x="${cx}" y="198" width="12" height="20" fill="${c.text}" class="cursor"/></g>`;
-  return k.svg('git push', body, 'git push origin main: Everything up-to-date');
+  body += k.line(28, 232, [[`${C.username}@${C.host}`, 'ok', 700], [':', 'text'], ['~', 'prop', 700], ['$ ', 'text']], t);
+  const cx = 28 + `${C.username}@${C.host}:~$ `.length * FS * CW;
+  body += `<g class="${k.anim('print', t)}"><rect x="${cx}" y="216" width="10" height="20" fill="${c.text}" class="cursor"/></g>`;
+  // panel tabs instead of file tabs
+  let panel = '';
+  let x = 20;
+  for (const [name, active] of [['PROBLEMS', false], ['OUTPUT', false], ['TERMINAL', true]]) {
+    panel += k.text(x, TITLE_H + 24, name, { size: 12, weight: 700, fill: active ? c.text : c.muted });
+    if (active) panel += `<rect x="${x}" y="${TITLE_H + TABS_H - 3}" width="${name.length * 12 * CW}" height="2" fill="${c.accent}"/>`;
+    x += name.length * 12 * CW + 28;
+  }
+  panel += k.text(1260, TITLE_H + 24, 'bash', { size: 12, fill: c.muted, anchor: 'end' });
+  panel += `<line x1="0.5" y1="${TITLE_H + TABS_H - 0.5}" x2="1279.5" y2="${TITLE_H + TABS_H - 0.5}" stroke="${c.border}"/>`;
+  return k.svg('git push origin main: Everything up-to-date', panel + body, {
+    title: `Terminal - ${C.username}`,
+    status: { left: ['main', 'synced'], right: ['Thanks for visiting!'] },
+  });
 }
 
 // ---------------------------------------------------------------- render
@@ -515,7 +626,8 @@ await mkdir(cardsDir, { recursive: true });
 const written = [];
 async function both(name, fn) {
   for (const mode of ['light', 'dark']) {
-    const svg = await fn(C.theme[mode], mode === 'dark');
+    const dark = mode === 'dark' && C.themeMode === 'auto';
+    const svg = await fn(dark ? C.theme.dark : C.theme.light, dark);
     const file = `${name}-${mode}.svg`;
     await writeFile(path.join(cardsDir, file), svg);
     written.push([file, svg]);
@@ -524,7 +636,7 @@ async function both(name, fn) {
 
 await both('header', header);
 await both('about', about);
-await both('stack', (t, d) => stack(t, d));
+await both('stack', stack);
 await both('stats', stats);
 await both('languages', languages);
 await both('streak', streak);

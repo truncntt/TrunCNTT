@@ -7,85 +7,225 @@
   "focus": "CRM systems, dashboards, automation",
   "codingSince": 2021,
   "photo": "",
-  "photoCrop": { "left": 96, "top": 58, "size": 104, "sourceWidth": 240 },
-
+  "photoCrop": {
+    "left": 96,
+    "top": 58,
+    "size": 104,
+    "sourceWidth": 240
+  },
   "about": [
-    { "message": "feat(crm): building SmartPro CRM v2 with Laravel + Nuxt", "when": "now" },
-    { "message": "learn: Nuxt 3 server routes, Laravel queues & Redis", "when": "this week" },
-    { "message": "ship: personal portfolio on Next.js + Vercel", "when": "2025" },
-    { "message": "feat: HRM & cinema booking web apps", "when": "2023" },
-    { "message": "init: first commit, hello web", "when": "2021" }
+    {
+      "message": "feat(crm): building laravel_nuxt_crm with Laravel + Nuxt",
+      "when": "now"
+    },
+    {
+      "message": "learn: Nuxt 3 server routes, Laravel queues & Redis",
+      "when": "this week"
+    },
+    {
+      "message": "ship: personal portfolio on Next.js + Vercel",
+      "when": "2025"
+    },
+    {
+      "message": "feat: HRM & cinema booking web apps",
+      "when": "2023"
+    },
+    {
+      "message": "init: first commit, hello web",
+      "when": "2021"
+    }
   ],
-
   "stack": [
-    { "name": "PHP", "icon": "php" },
-    { "name": "Laravel", "icon": "laravel" },
-    { "name": "Nuxt", "icon": "nuxt" },
-    { "name": "Vue.js", "icon": "vuedotjs" },
-    { "name": "TypeScript", "icon": "typescript" },
-    { "name": "JavaScript", "icon": "javascript" },
-    { "name": "C#", "icon": "csharp" },
-    { "name": ".NET", "icon": "dotnet" },
-    { "name": "Blazor", "icon": "blazor" },
-    { "name": "MySQL", "icon": "mysql" },
-    { "name": "MongoDB", "icon": "mongodb" },
-    { "name": "SQL Server", "icon": "sqlserver" },
-    { "name": "Redis", "icon": "redis" },
-    { "name": "Tailwind", "icon": "tailwindcss" },
-    { "name": "Docker", "icon": "docker" },
-    { "name": "Git", "icon": "git" }
+    {
+      "name": "PHP",
+      "icon": "php"
+    },
+    {
+      "name": "Laravel",
+      "icon": "laravel"
+    },
+    {
+      "name": "Nuxt",
+      "icon": "nuxt"
+    },
+    {
+      "name": "Vue.js",
+      "icon": "vuedotjs"
+    },
+    {
+      "name": "TypeScript",
+      "icon": "typescript"
+    },
+    {
+      "name": "JavaScript",
+      "icon": "javascript"
+    },
+    {
+      "name": "C#",
+      "icon": "csharp"
+    },
+    {
+      "name": ".NET",
+      "icon": "dotnet"
+    },
+    {
+      "name": "Blazor",
+      "icon": "blazor"
+    },
+    {
+      "name": "MySQL",
+      "icon": "mysql"
+    },
+    {
+      "name": "MongoDB",
+      "icon": "mongodb"
+    },
+    {
+      "name": "SQL Server",
+      "icon": "sqlserver"
+    },
+    {
+      "name": "Redis",
+      "icon": "redis"
+    },
+    {
+      "name": "Tailwind",
+      "icon": "tailwindcss"
+    },
+    {
+      "name": "Docker",
+      "icon": "docker"
+    },
+    {
+      "name": "Git",
+      "icon": "git"
+    }
   ],
-
   "projects": [
     {
-      "name": "smartpro-crm",
-      "link": "https://github.com/truncntt/smartpro_v2",
+      "name": "laravel_nuxt_crm",
+      "link": "https://github.com/truncntt/laravel_nuxt_crm",
+      "private": true,
       "description": "New CRM: leads, customers, sales pipeline and reports in one dashboard.",
       "language": "PHP",
-      "tags": ["laravel", "nuxt", "crm"]
+      "tags": [
+        "laravel",
+        "nuxt",
+        "crm"
+      ]
     },
     {
       "name": "portfolio",
       "link": "https://github.com/truncntt/portfolio",
       "description": "Personal portfolio site with i18n, deployed on Vercel.",
       "language": "TypeScript",
-      "tags": ["nextjs", "tailwind", "i18n"]
+      "tags": [
+        "nextjs",
+        "tailwind",
+        "i18n"
+      ]
     },
     {
       "name": "KLTN_Cinema",
       "link": "https://github.com/truncntt/KLTN_Cinema",
       "description": "Graduation project: cinema booking with showtimes, seats and tickets.",
       "language": "Java",
-      "tags": ["fullstack", "mysql", "thesis"]
+      "tags": [
+        "fullstack",
+        "mysql",
+        "thesis"
+      ]
     },
     {
       "name": "website-mot-hrm",
       "link": "https://github.com/truncntt/website-mot-hrm",
       "description": "HRM web app for managing staff, roles and attendance.",
       "language": "JavaScript",
-      "tags": ["react", "hrm"]
+      "tags": [
+        "react",
+        "hrm"
+      ]
     }
   ],
-
   "links": [
-    { "label": "GitHub", "icon": "github", "url": "https://github.com/truncntt" },
-    { "label": "Facebook", "icon": "facebook", "url": "https://fb.com/ndthao.cn.it" },
-    { "label": "Portfolio", "icon": "vercel", "url": "https://portfolio-rouge-five-48.vercel.app" },
-    { "label": "Email", "icon": "gmail", "url": "mailto:nguyenducthao.cntt@gmail.com" }
+    {
+      "label": "GitHub",
+      "icon": "github",
+      "url": "https://github.com/truncntt"
+    },
+    {
+      "label": "Facebook",
+      "icon": "facebook",
+      "url": "https://fb.com/ndthao.cn.it"
+    },
+    {
+      "label": "Portfolio",
+      "icon": "vercel",
+      "url": "https://portfolio-rouge-five-48.vercel.app"
+    },
+    {
+      "label": "Email",
+      "icon": "gmail",
+      "url": "mailto:nguyenducthao.cntt@gmail.com"
+    }
   ],
-
   "theme": {
     "light": {
-      "bg": "#FFFFFF", "bar": "#F6F8FA", "border": "#D0D7DE",
-      "text": "#1F2328", "muted": "#656D76",
-      "prompt": "#1A7F37", "path": "#0969DA", "key": "#8250DF", "warn": "#9A6700", "err": "#CF222E",
-      "squares": ["#EBEDF0", "#9BE9A8", "#40C463", "#30A14E", "#216E39"]
+      "bg": "#FFFFFF",
+      "chrome": "#F6F8FA",
+      "border": "#D0D7DE",
+      "text": "#1F2328",
+      "muted": "#656D76",
+      "gutter": "#8C959F",
+      "sel": "#DDF4FF",
+      "accent": "#FD8C73",
+      "status": "#0969DA",
+      "statusText": "#FFFFFF",
+      "kw": "#CF222E",
+      "str": "#0A3069",
+      "prop": "#0550AE",
+      "num": "#0550AE",
+      "fn": "#8250DF",
+      "com": "#6E7781",
+      "const": "#953800",
+      "ok": "#1A7F37",
+      "warn": "#9A6700",
+      "squares": [
+        "#EBEDF0",
+        "#9BE9A8",
+        "#40C463",
+        "#30A14E",
+        "#216E39"
+      ]
     },
     "dark": {
-      "bg": "#0D1117", "bar": "#161B22", "border": "#30363D",
-      "text": "#E6EDF3", "muted": "#7D8590",
-      "prompt": "#3FB950", "path": "#79C0FF", "key": "#D2A8FF", "warn": "#E3B341", "err": "#FF7B72",
-      "squares": ["#161B22", "#0E4429", "#006D32", "#26A641", "#39D353"]
+      "bg": "#22272E",
+      "chrome": "#2D333B",
+      "border": "#444C56",
+      "text": "#ADBAC7",
+      "muted": "#768390",
+      "gutter": "#636E7B",
+      "sel": "#253A54",
+      "accent": "#EC775C",
+      "status": "#316DCA",
+      "statusText": "#FFFFFF",
+      "kw": "#F47067",
+      "str": "#96D0FF",
+      "prop": "#6CB6FF",
+      "num": "#6CB6FF",
+      "fn": "#DCBDFB",
+      "com": "#768390",
+      "const": "#F69D50",
+      "ok": "#57AB5A",
+      "warn": "#C69026",
+      "squares": [
+        "#2D333B",
+        "#0E4429",
+        "#006D32",
+        "#26A641",
+        "#39D353"
+      ]
     }
-  }
+  },
+  "themeMode": "light"
 }
