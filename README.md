@@ -7,7 +7,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/stack-dark.svg"><img src="profile/cards/stack-light.svg" width="100%" alt="Tech stack: PHP, Laravel, Nuxt, Vue.js, TypeScript, JavaScript, C#, .NET, Blazor, MySQL, MongoDB, SQL Server, Redis, Tailwind, Docker, Git"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/stats-dark.svg"><img src="profile/cards/stats-light.svg" width="49%" alt="GitHub stats: 35 commits, 0 PRs, 0 issues, 0 stars, 19 repos"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/languages-dark.svg"><img src="profile/cards/languages-light.svg" width="49%" alt="Languages by code size: HTML 38.8%, TypeScript 25.2%, CSS 14.7%, JavaScript 13.8%, SCSS 7.5%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/stats-dark.svg"><img src="profile/cards/stats-light.svg" width="49%" alt="GitHub stats: 35 commits, 109 PRs, 0 issues, 0 stars, 19 repos"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/languages-dark.svg"><img src="profile/cards/languages-light.svg" width="49%" alt="Languages by code size: HTML 38.8%, TypeScript 25.2%, CSS 14.7%, JavaScript 13.8%, SCSS 7.5%"></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/streak-dark.svg"><img src="profile/cards/streak-light.svg" width="100%" alt="574 contributions in the last year. Current streak 1 days, longest streak 6 days."></picture>
 
