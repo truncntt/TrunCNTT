@@ -1,0 +1,91 @@
+{
+  "username": "truncntt",
+  "name": "TRUN",
+  "host": "github",
+  "role": "Full stack developer · PHP/Laravel · Nuxt · .NET",
+  "location": "Ho Chi Minh City, Vietnam",
+  "focus": "CRM systems, dashboards, automation",
+  "codingSince": 2021,
+  "photo": "",
+  "photoCrop": { "left": 96, "top": 58, "size": 104, "sourceWidth": 240 },
+
+  "about": [
+    { "message": "feat(crm): building SmartPro CRM v2 with Laravel + Nuxt", "when": "now" },
+    { "message": "learn: Nuxt 3 server routes, Laravel queues & Redis", "when": "this week" },
+    { "message": "ship: personal portfolio on Next.js + Vercel", "when": "2025" },
+    { "message": "feat: HRM & cinema booking web apps", "when": "2023" },
+    { "message": "init: first commit, hello web", "when": "2021" }
+  ],
+
+  "stack": [
+    { "name": "PHP", "icon": "php" },
+    { "name": "Laravel", "icon": "laravel" },
+    { "name": "Nuxt", "icon": "nuxt" },
+    { "name": "Vue.js", "icon": "vuedotjs" },
+    { "name": "TypeScript", "icon": "typescript" },
+    { "name": "JavaScript", "icon": "javascript" },
+    { "name": "C#", "icon": "csharp" },
+    { "name": ".NET", "icon": "dotnet" },
+    { "name": "Blazor", "icon": "blazor" },
+    { "name": "MySQL", "icon": "mysql" },
+    { "name": "MongoDB", "icon": "mongodb" },
+    { "name": "SQL Server", "icon": "sqlserver" },
+    { "name": "Redis", "icon": "redis" },
+    { "name": "Tailwind", "icon": "tailwindcss" },
+    { "name": "Docker", "icon": "docker" },
+    { "name": "Git", "icon": "git" }
+  ],
+
+  "projects": [
+    {
+      "name": "smartpro-crm",
+      "link": "https://github.com/truncntt/smartpro_v2",
+      "description": "New CRM: leads, customers, sales pipeline and reports in one dashboard.",
+      "language": "PHP",
+      "tags": ["laravel", "nuxt", "crm"]
+    },
+    {
+      "name": "portfolio",
+      "link": "https://github.com/truncntt/portfolio",
+      "description": "Personal portfolio site with i18n, deployed on Vercel.",
+      "language": "TypeScript",
+      "tags": ["nextjs", "tailwind", "i18n"]
+    },
+    {
+      "name": "KLTN_Cinema",
+      "link": "https://github.com/truncntt/KLTN_Cinema",
+      "description": "Graduation project: cinema booking with showtimes, seats and tickets.",
+      "language": "Java",
+      "tags": ["fullstack", "mysql", "thesis"]
+    },
+    {
+      "name": "website-mot-hrm",
+      "link": "https://github.com/truncntt/website-mot-hrm",
+      "description": "HRM web app for managing staff, roles and attendance.",
+      "language": "JavaScript",
+      "tags": ["react", "hrm"]
+    }
+  ],
+
+  "links": [
+    { "label": "GitHub", "icon": "github", "url": "https://github.com/truncntt" },
+    { "label": "Facebook", "icon": "facebook", "url": "https://fb.com/ndthao.cn.it" },
+    { "label": "Portfolio", "icon": "vercel", "url": "https://portfolio-rouge-five-48.vercel.app" },
+    { "label": "Email", "icon": "gmail", "url": "mailto:nguyenducthao.cntt@gmail.com" }
+  ],
+
+  "theme": {
+    "light": {
+      "bg": "#FFFFFF", "bar": "#F6F8FA", "border": "#D0D7DE",
+      "text": "#1F2328", "muted": "#656D76",
+      "prompt": "#1A7F37", "path": "#0969DA", "key": "#8250DF", "warn": "#9A6700", "err": "#CF222E",
+      "squares": ["#EBEDF0", "#9BE9A8", "#40C463", "#30A14E", "#216E39"]
+    },
+    "dark": {
+      "bg": "#0D1117", "bar": "#161B22", "border": "#30363D",
+      "text": "#E6EDF3", "muted": "#7D8590",
+      "prompt": "#3FB950", "path": "#79C0FF", "key": "#D2A8FF", "warn": "#E3B341", "err": "#FF7B72",
+      "squares": ["#161B22", "#0E4429", "#006D32", "#26A641", "#39D353"]
+    }
+  }
+}
